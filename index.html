@@ -42,9 +42,9 @@ footer{text-align:center;padding:0 15px 20px;color:#65778e;font-size:8px;letter-
 </div></section>
 <section id="importView" style="display:none" class="workspace">
 <div class="card"><div class="card-title"><span class="icon">♙</span><div><b>Chess.com public archive</b><small>Find completed games by username</small></div></div>
-<label class="field-label" for="username">CHESS.COM USERNAME</label><input class="input" id="username" placeholder="Enter username">
+<label class="field-label" for="username">CHESS.COM USERNAME</label><input class="input" id="username" value="unmatchedmotorist" placeholder="Enter username" autocomplete="off">
 <div class="two-col"><div><label class="field-label" for="archiveYear">YEAR</label><select class="select" id="archiveYear"></select></div><div><label class="field-label" for="archiveMonth">MONTH</label><select class="select" id="archiveMonth"></select></div></div>
-<button class="btn primary full" id="archiveBtn" style="margin-top:13px">⌕ Find completed games</button><p class="fine">Uses Chess.com's public archive API. No password or account connection is requested.</p></div>
+<button class="btn primary full" id="connectBtn" style="margin-top:13px">↗ Connect account & load latest games</button><button class="btn full" id="archiveBtn" style="margin-top:8px">⌕ Find games in selected month</button><p class="fine" id="accountStatus">Uses Chess.com public, read-only data. No password or sign-in is required.</p><p class="fine">Uses Chess.com's public archive API. No password or account connection is requested.</p></div>
 <div class="card"><div class="card-title"><span class="icon">↥</span><div><b>Paste a PGN</b><small>Import a completed game notation</small></div></div>
 <textarea class="textarea" id="pgnInput" rows="11" placeholder={'[Event "Casual Game"]\n[White "Player"]\n[Black "Opponent"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 Nc6 1-0'}></textarea>
 <button class="btn primary full" id="pgnBtn" style="margin-top:12px">Import completed PGN</button><p class="fine">PGN is a standard format for saving chess games. Import games that have already finished.</p></div>
@@ -197,6 +197,19 @@ $('pgnBtn').onclick=()=>importPgn($('pgnInput').value.trim());
 $('archiveYear').innerHTML=Array.from({length:8},(_,i)=>{const y=new Date().getFullYear()-i;return '<option>'+y+'</option>'}).join('');
 $('archiveMonth').innerHTML=Array.from({length:12},(_,i)=>'<option value="'+String(i+1).padStart(2,'0')+'">'+new Date(2000,i).toLocaleString('en',{month:'long'})+'</option>').join('');
 $('archiveYear').value=new Date().getFullYear();$('archiveMonth').value=String(new Date().getMonth()+1).padStart(2,'0');
+$('connectBtn').onclick=async()=>{
+ const user=$('username').value.trim().toLowerCase();if(!user){setStatus('Enter a Chess.com username first.');return}
+ const btn=$('connectBtn');btn.disabled=true;btn.textContent='Connecting to public profile…';$('accountStatus').textContent='Looking up '+user+'…';
+ try{
+  const pr=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(user));if(!pr.ok)throw Error(pr.status===404?'Chess.com username was not found.':'Could not load the public profile.');
+  const profile=await pr.json();
+  const ar=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(user)+'/games/archives');if(!ar.ok)throw Error('Profile found, but the public archive could not be loaded.');
+  const archives=(await ar.json()).archives||[];if(!archives.length)throw Error('No public completed-game archives were found for this account.');
+  let imported=[];for(const url of archives.slice().reverse().slice(0,6)){const mt=url.match(/games\/(\d{4})\/(\d{2})$/);if(!mt)continue;const rr=await fetch(url);if(!rr.ok)continue;const data=await rr.json();const games=(data.games||[]).filter(g=>g.pgn&&g.end_time);if(games.length){imported=games.map(g=>({id:String(Date.now()+Math.random()),name:(g.white?.username||'White')+' vs '+(g.black?.username||'Black'),date:new Date(g.end_time*1000).toISOString().slice(0,10),result:g.white?.result==='win'?'1-0':g.black?.result==='win'?'0-1':'½-½',pgn:g.pgn}));$('archiveYear').value=mt[1];$('archiveMonth').value=mt[2];break}}
+  if(!imported.length)throw Error('No completed games with PGN were found in the six most recent archive months.');
+  imported.forEach(saveEntry);$('accountStatus').textContent='Public profile found: '+(profile.name||profile.username||user)+' · '+imported.length+' completed games imported.';openReview(imported[0]);setStatus('Loaded '+imported.length+' recent completed games for '+user+'.');
+ }catch(e){$('accountStatus').textContent=e.message;setStatus(e.message)}finally{btn.disabled=false;btn.textContent='↗ Connect account & load latest games'}
+};
 $('archiveBtn').onclick=async()=>{
  const user=$('username').value.trim();if(!user){setStatus('Enter a Chess.com username first.');return}
  const btn=$('archiveBtn');btn.disabled=true;btn.textContent='Searching public archive…';
