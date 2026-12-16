@@ -1,23 +1,24 @@
-# Chess AI Coach
+# Chess AI Coach ♟️
 
-A mobile-first, dark-themed chess practice and completed-game review app.
+A mobile-first chess practice and completed-game review app with a dark charcoal and electric-blue interface.
 
 ## Features
-- Interactive legal-move chessboard with move history, undo, board flip, and reset.
-- Practice mode with on-demand Stockfish position analysis.
-- Completed-game PGN import for reviewing a finished game's final position.
-- Responsive layout designed for phones and desktop.
+- Interactive chessboard with legal moves, move list, back/next navigation, and restart.
+- Stockfish analysis on demand for practice positions.
+- Completed-game PGN import with move-by-move navigation and position analysis.
+- Import public completed games from Chess.com's monthly archive API using a username (no password).
+- Local game history saved in your browser.
+- Export a PGN from the current game or imported game.
+- Responsive design for phones, tablets, and desktop.
 
-## Run locally
-Open `index.html` from a local web server (recommended) or deploy the repository with GitHub Pages.
+## Run it
+Open `index.html` from a local web server or publish the repository with GitHub Pages. The chess rules library and Stockfish engine are loaded from public CDNs, so an internet connection is required.
 
-## GitHub Pages
+## Publish with GitHub Pages
 1. Open **Settings → Pages** in this repository.
-2. Choose **Deploy from a branch**.
-3. Select the default branch and the `/ (root)` folder, then save.
-4. Open the published Pages URL after deployment completes.
+2. Under **Build and deployment**, choose **Deploy from a branch**.
+3. Select **main** and **/(root)**, then save.
+4. Wait for the Pages deployment to finish. GitHub will show the live site URL in Settings → Pages.
 
-## Notes
-- The app loads chess.js and Stockfish from public CDNs, so an internet connection is required.
-- Engine analysis is intentionally exposed only as an on-demand practice/review feature, not as live-game assistance.
-- This is an initial MVP. PGN review currently loads the completed game's final position; move-by-move blunder review and richer explanations are planned next.
+## Fair-play
+Engine assistance is limited to practice positions and completed-game review. The app is not designed to assist during live games against people. Always follow the rules of the chess platform you're using.
