@@ -25,7 +25,7 @@ footer{text-align:center;padding:0 15px 20px;color:#65778e;font-size:8px;letter-
 <header><div class="brand"><div class="logo">♞</div><div>CHESS<span class="ai">AI</span> COACH<small>YOUR PERSONAL CHESS LAB</small></div></div><div class="top-status"><span class="dot"></span> PRACTICE & REVIEW</div></header>
 <main>
 <div class="heading"><div><div class="eyebrow">CHESS DEVELOPMENT / YOUR WORKSPACE</div><h1>Make every move a lesson.</h1><p>Practice positions, review completed games, and understand the ideas behind strong moves.</p></div><div class="mode-pill" id="modePill">PRACTICE MODE</div></div>
-<nav class="tabs"><button class="tab active" data-tab="coach">♟ Coach</button><button class="tab" data-tab="import">↥ Import games</button><button class="tab" data-tab="history">◷ Game history</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="coach">♟ Coach</button><button class="tab" data-tab="bot">⚔ Play vs AI</button><button class="tab" data-tab="import">↥ Import games</button><button class="tab" data-tab="history">◷ Game history</button></nav>
 <section id="coachView" class="workspace">
 <div class="card board-card"><div class="card-head"><div><b id="boardTitle">Practice board</b><div class="muted" id="boardSubtitle">Standard starting position</div></div><span class="muted" id="positionLabel">NEW POSITION</span></div>
 <div class="board-wrap"><div class="ranks" id="ranks"></div><div class="board" id="board" aria-label="Interactive chessboard"></div><div class="files" id="files"></div></div>
@@ -38,7 +38,7 @@ footer{text-align:center;padding:0 15px 20px;color:#65778e;font-size:8px;letter-
 <div class="engine-result" id="engineResult"><b>Ready when you are</b><p>Ask for a hint on a practice position, or analyze a position from a completed game.</p></div>
 <div class="two-col"><div><label class="field-label" for="depth">SEARCH DEPTH</label><select class="select" id="depth"><option value="10">10 · Quick</option><option value="14" selected>14 · Balanced</option><option value="18">18 · Deep</option></select></div><div><label class="field-label" for="analysisMode">ANALYSIS</label><select class="select" id="analysisMode"><option value="hint">Practice hint</option><option value="review">Game review</option></select></div></div>
 <button class="btn primary full" id="analyzeBtn" style="margin-top:11px">✦ Analyze position</button><div id="engineError"></div><p class="fine" id="engineStatus">Stockfish loads when you request analysis. Internet connection required.</p></div>
-<div class="card"><div class="card-title"><span class="icon">☷</span><div><b>Move list</b><small id="moveCount">No moves yet</small></div></div><div class="moves" id="moves"><span class="empty">Your moves will appear here.</span></div></div>
+<div class="card bot-panel" id="botPanel"><div class="card-title"><span class="icon">⚔</span><div><b>Play against the computer</b><small>Private practice · computer opponent only</small></div></div><div class="bot-banner"><div><b id="botState">Bot match not started</b><small id="botSub">Start a new game to play White against the AI.</small></div><span class="bot-only">BOT ONLY</span></div><label class="field-label" for="botLevel">BOT STRENGTH</label><select class="select" id="botLevel"><option value="0">Level 1 · Beginner</option><option value="4">Level 2 · Casual</option><option value="8" selected>Level 3 · Club</option><option value="12">Level 4 · Advanced</option><option value="16">Level 5 · Expert</option><option value="20">Level 6 · Maximum</option></select><button class="btn primary full" id="startBot" style="margin-top:10px">♟ Start a new bot game</button><div class="field-label" style="margin-top:15px">BOT-ONLY CHEAT MENU</div><div class="tool-grid"><label class="tool-toggle"><input type="checkbox" id="toolHints" checked> Unlimited hints</label><label class="tool-toggle"><input type="checkbox" id="toolArrows" checked> Best-move arrows</label><label class="tool-toggle"><input type="checkbox" id="toolEval" checked> Evaluation display</label><label class="tool-toggle"><input type="checkbox" id="toolAlerts" checked> Check alerts</label><label class="tool-toggle"><input type="checkbox" id="toolAuto"> Auto-analyze moves</label><label class="tool-toggle"><input type="checkbox" id="toolTakeback" checked> Unlimited takebacks</label></div><div class="actions"><button class="btn" id="hintBtn">✦ Get a hint</button><button class="btn" id="takebackBtn">↶ Take back</button></div><p class="fine">These tools activate only in Play vs AI mode. They are disabled in completed-game review and unavailable for games against people.</p></div><div class="card"><div class="card-title"><span class="icon">☷</span><div><b>Move list</b><small id="moveCount">No moves yet</small></div></div><div class="moves" id="moves"><span class="empty">Your moves will appear here.</span></div></div>
 </div></section>
 <section id="importView" style="display:none" class="workspace">
 <div class="card"><div class="card-title"><span class="icon">♙</span><div><b>Chess.com public archive</b><small>Find completed games by username</small></div></div>
@@ -59,7 +59,7 @@ footer{text-align:center;padding:0 15px 20px;color:#65778e;font-size:8px;letter-
 const $=id=>document.getElementById(id), ChessCtor=window.Chess;
 if(!ChessCtor){$('status').textContent='Chess rules library failed to load. Refresh while connected to the internet.';return;}
 const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟︎'};
-let game=new ChessCtor(),selected=null,flipped=false,mode='practice',engine=null,engineReady=false,engineBusy=false,engineQueue=[],history=[],review=null,reviewPly=0,engineBest=null,activeTab='coach',saved=[];
+let game=new ChessCtor(),selected=null,flipped=false,mode='practice',engine=null,engineReady=false,engineBusy=false,engineQueue=[],history=[],review=null,reviewPly=0,engineBest=null,activeTab='coach',saved=[],botThinking=false,botStarted=false,bestSquares=null;
 try{saved=JSON.parse(localStorage.getItem('chess-coach-saved')||'[]')}catch{saved=[]}
 const files='abcdefgh';
 function setStatus(t){$('status').textContent=t}
@@ -75,7 +75,7 @@ function renderBoard(){
  for(const rank of orderRanks){for(const file of orderFiles){const sq=file+rank,p=pos.get(sq),el=document.createElement('button');
  el.className='sq '+(((Number(rank)+file.charCodeAt(0)-97)%2===0)?'light':'dark');
  const isSelected=selected===sq,targets=selected?pos.moves({square:selected,verbose:true}).map(m=>m.to):[];
- if(isSelected)el.classList.add('sel');if(last&&(last.from===sq||last.to===sq))el.classList.add('last');
+ if(isSelected)el.classList.add('sel');if(last&&(last.from===sq||last.to===sq))el.classList.add('last');if(bestSquares&&$('toolArrows').checked){if(bestSquares.from===sq)el.classList.add('best-from');if(bestSquares.to===sq)el.classList.add('best-to')}
  el.setAttribute('aria-label',sq+(p?' '+(p.color==='w'?'white ':'black ')+p.type:''));
  if(p){const span=document.createElement('span');span.className='piece '+(p.color==='w'?'white-piece':'black-piece');span.textContent=glyph[p.color+p.type];el.append(span)}
  if(targets.includes(sq)){const mark=document.createElement('span');mark.className=p?'capture':'target';el.append(mark)}
@@ -90,9 +90,9 @@ function renderBoard(){
  $('backBtn').disabled=mode==='review'?reviewPly===0:history.length===0;
  $('nextBtn').disabled=mode!=='review'||!review||reviewPly>=review.moves.length;
  $('restartBtn').textContent=mode==='review'?'↻ Start review':'↻ Restart';
- $('boardTitle').textContent=mode==='review'&&review?review.entry.name:'Practice board';
+ $('boardTitle').textContent=mode==='review'&&review?review.entry.name:mode==='bot'?'Play vs computer':'Practice board';
  $('boardSubtitle').textContent=mode==='review'&&review?'Completed game · '+review.entry.date:'Standard practice position';
- $('positionLabel').textContent=mode==='review'?'COMPLETED GAME':'PRACTICE';
+ $('positionLabel').textContent=mode==='review'?'COMPLETED GAME':mode==='bot'?'BOT MATCH':'PRACTICE';
  renderMoves();
 }
 function renderMoves(){
@@ -107,9 +107,10 @@ function renderMoves(){
 function clearEngine(){engineBest=null;$('engineError').textContent='';$('engineResult').innerHTML='<b>Ready when you are</b><p>Ask for a hint on a practice position, or analyze a position from a completed game.</p>'}
 function tap(sq){
  if(mode==='review'){setStatus('Completed-game review is read-only. Select a move in the move list to inspect a position.');return}
+ if(mode==='bot'&&(!botStarted||game.turn()==='b'||botThinking)){setStatus('Start a bot game or wait for the computer to move.');return}
  if(game.game_over())return;
  const p=game.get(sq);
- if(selected){try{const m=game.move({from:selected,to:sq,promotion:'q'});if(m){history.push(game.fen());selected=null;clearEngine();renderBoard();setStatus('Move played: '+m.san+'. Continue practicing or request a hint.');return}}catch(e){}}
+ if(selected){try{const m=game.move({from:selected,to:sq,promotion:'q'});if(m){history.push(m);selected=null;clearEngine();renderBoard();setStatus('Move played: '+m.san+'.');if(mode==='bot'){if(game.game_over())botFinished();else{if($('toolAuto').checked)analyze();setTimeout(playBotMove,250)}}return}}catch(e){}}
  if(p&&p.color===game.turn()){selected=sq;renderBoard()}else{selected=null;renderBoard()}
 }
 function saveEntry(entry){saved=[entry,...saved.filter(x=>x.id!==entry.id)].slice(0,80);try{localStorage.setItem('chess-coach-saved',JSON.stringify(saved))}catch{}renderHistory()}
@@ -138,7 +139,7 @@ function renderHistory(){
  $('historyList').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{saved=saved.filter(x=>x.id!==b.dataset.delete);localStorage.setItem('chess-coach-saved',JSON.stringify(saved));renderHistory()});
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function switchTab(tab){activeTab=tab;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('coachView').style.display=tab==='coach'?'grid':'none';$('importView').style.display=tab==='import'?'grid':'none';$('historyView').style.display=tab==='history'?'block':'none';if(tab==='history')renderHistory()}
+function switchTab(tab){activeTab=tab;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));$('coachView').style.display=(tab==='coach'||tab==='bot')?'grid':'none';$('importView').style.display=tab==='import'?'grid':'none';$('historyView').style.display=tab==='history'?'block':'none';$('botPanel').style.display=tab==='bot'?'block':'none';if(tab==='bot'){if(mode!=='review')mode='bot';$('modePill').textContent='BOT PRACTICE ONLY';renderBoard()}else if(tab==='coach'&&mode==='bot'){mode='practice';$('modePill').textContent='PRACTICE MODE';renderBoard()}if(tab==='history')renderHistory()}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 function ensureEngine(){
  if(engine&&engineReady)return Promise.resolve();
@@ -160,7 +161,7 @@ function ensureEngine(){
       const d=line.match(/\bdepth (\d+)/),cp=line.match(/\bscore cp (-?\d+)/),mate=line.match(/\bscore mate (-?\d+)/),pv=line.match(/\bpv (.+)$/);
       if(d&&Number(d[1])>=Number($('depth').value)){if(cp)engineScore={type:'cp',value:Number(cp[1])};if(mate)engineScore={type:'mate',value:Number(mate[1])};if(pv)enginePv=pv[1]}
      }
-     if(line.startsWith('bestmove ')&&engineBusy){engineBusy=false;const best=line.split(/\s+/)[1];showEngine(best)}
+     if(line.startsWith('bestmove ')&&engineBusy){engineBusy=false;const best=line.split(/\s+/)[1];if(botThinking){botThinking=false;applyBotMove(best)}else{showEngine(best)}}
     };
     worker.postMessage('uci');
    }catch(e){if(++attempt<sources.length)launch();else reject(e)}
@@ -171,7 +172,7 @@ let engineScore=null,enginePv='';
 function showEngine(best){
  $('analyzeBtn').disabled=false;
  if(!best||best==='(none)'){$('engineResult').innerHTML='<b>No legal moves</b><p>This position has ended.</p>';return}
- engineBest=best;
+ engineBest=best;bestSquares={from:best.slice(0,2),to:best.slice(2,4)};renderBoard();
  const temp=new ChessCtor(currentGame());let san=best;
  try{const move=temp.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||'q'});if(move)san=move.san}catch{}
  const score=engineScore?(engineScore.type==='mate'?'Mate in '+Math.abs(engineScore.value):(engineScore.value/100).toFixed(2)+' pawns'):'Score unavailable';
@@ -184,12 +185,20 @@ async function analyze(){
  if(mode==='review'&&$('analysisMode').value==='hint'){$('analysisMode').value='review'}
  if(engineBusy)return;
  engineBusy=true;engineScore=null;enginePv='';$('analyzeBtn').disabled=true;$('engineError').textContent='';$('engineResult').innerHTML='<b>Analyzing position…</b><p>Stockfish is searching for a strong continuation.</p>';
- try{await ensureEngine();engine.postMessage('position fen '+currentGame());engine.postMessage('go depth '+$('depth').value)}
+ try{await ensureEngine();engine.postMessage('setoption name Skill Level value '+(mode==='bot'?$('botLevel').value:20));engine.postMessage('position fen '+currentGame());engine.postMessage('go depth '+$('depth').value)}
  catch(e){engineBusy=false;$('analyzeBtn').disabled=false;$('engineError').className='error';$('engineError').textContent=e.message}
 }
 $('analyzeBtn').onclick=analyze;
+function botFinished(){botStarted=false;$('botState').textContent='Game finished';$('botSub').textContent=game.in_checkmate()?(game.turn()==='w'?'Computer wins.':'You win!'):game.in_draw()?'Draw.':'Game over.';setStatus($('botSub').textContent)}
+async function playBotMove(){if(mode!=='bot'||!botStarted||game.turn()!=='b'||game.game_over()||engineBusy)return;botThinking=true;engineBusy=true;$('botState').textContent='Computer thinking…';$('botSub').textContent='Stockfish is choosing its move.';setStatus('Computer is thinking…');try{await ensureEngine();engine.postMessage('setoption name Skill Level value '+$('botLevel').value);engine.postMessage('position fen '+game.fen());engine.postMessage('go depth '+Math.max(8,Number($('depth').value)))}catch(e){botThinking=false;engineBusy=false;setStatus(e.message);$('botState').textContent='Bot engine unavailable'}}
+function applyBotMove(best){if(!best||best==='(none)'){botFinished();return}try{const m=game.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||'q'});if(m){history.push(m);selected=null;clearEngine();renderBoard();$('botState').textContent='Your turn';$('botSub').textContent='You are White. The computer is Black.';setStatus('Computer played '+m.san+'. Your turn.');if(game.game_over())botFinished();else if($('toolAlerts').checked&&game.in_check())setStatus('Check alert: your king is in check. Find a safe response.')}}catch(e){setStatus('Computer move could not be applied. Start a new bot game.')}}
+$('startBot').onclick=()=>{mode='bot';botStarted=true;game.reset();history=[];review=null;selected=null;bestSquares=null;clearEngine();$('modePill').textContent='BOT PRACTICE ONLY';$('botState').textContent='Your turn';$('botSub').textContent='You are White. The computer is Black.';switchTab('bot');renderBoard();setStatus('New bot game started. Make your first move as White.')};
+$('hintBtn').onclick=()=>{if(mode!=='bot'||!botStarted||game.turn()!=='w'){setStatus('Hints are available during your turn in a bot game.');return}if(!$('toolHints').checked){setStatus('Turn on Unlimited hints in the bot-only menu first.');return}analyze()};
+$('takebackBtn').onclick=()=>{if(mode!=='bot'||!botStarted||!$('toolTakeback').checked){setStatus('Takebacks are available only when enabled in a bot game.');return}if(game.history().length<1){setStatus('There are no moves to take back.');return}if(game.turn()==='w'&&game.history().length>=2){game.undo();game.undo()}else game.undo();selected=null;botThinking=false;engineBusy=false;clearEngine();renderBoard();$('botState').textContent='Your turn';$('botSub').textContent='Takeback used. Continue practicing.';setStatus('Move taken back. No limit in bot practice.')};
+['toolArrows','toolHints','toolEval','toolAlerts','toolAuto','toolTakeback'].forEach(id=>$(id).onchange=()=>{if(id==='toolArrows'){bestSquares=null;renderBoard()}});
+
 $('analysisMode').onchange=e=>{if(mode==='review'&&e.target.value==='hint')e.target.value='review';if(mode==='practice'&&e.target.value==='review')e.target.value='hint'};
-$('backBtn').onclick=()=>{if(mode==='review'&&review){reviewPly=Math.max(0,reviewPly-1);selected=null;clearEngine();renderBoard()}else if(history.length){game.undo();history.pop();selected=null;clearEngine();renderBoard()}};
+$('backBtn').onclick=()=>{if(mode==='review'&&review){reviewPly=Math.max(0,reviewPly-1);selected=null;clearEngine();renderBoard()}else if(mode==='bot'){if(!$('toolTakeback').checked){setStatus('Enable takebacks in the bot-only menu.');return}if(game.history().length>=2){game.undo();game.undo()}else if(game.history().length)game.undo();selected=null;clearEngine();renderBoard()}else if(history.length){game.undo();history.pop();selected=null;clearEngine();renderBoard()}};
 $('nextBtn').onclick=()=>{if(mode==='review'&&review&&reviewPly<review.moves.length){reviewPly++;selected=null;clearEngine();renderBoard()}};
 $('restartBtn').onclick=()=>{if(mode==='review'&&review)reviewPly=0;else{game.reset();history=[]}selected=null;clearEngine();renderBoard();setStatus(mode==='review'?'Returned to the start of the completed game.':'New practice position.')};
 $('downloadBtn').onclick=()=>{const text=mode==='review'&&review?review.entry.pgn:game.pgn();const blob=new Blob([text],{type:'application/x-chess-pgn'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='chess-coach-game.pgn';a.click();URL.revokeObjectURL(url)};
@@ -222,7 +231,7 @@ $('archiveBtn').onclick=async()=>{
   imported.forEach(saveEntry);openReview(imported[0]);setStatus('Imported '+imported.length+' public completed games from Chess.com.');
  }catch(e){setStatus(e.message+' You can also paste a PGN.')}finally{btn.disabled=false;btn.textContent='⌕ Find completed games'}
 };
-$('analysisMode').value='hint';renderBoard();renderHistory();
+$('analysisMode').value='hint';$('botPanel').style.display='none';renderBoard();renderHistory();
 })();
 </script>
 </body></html>
