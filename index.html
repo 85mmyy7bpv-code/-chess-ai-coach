@@ -177,7 +177,8 @@ function showEngine(best){
  try{const move=temp.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||'q'});if(move)san=move.san}catch{}
  const score=engineScore?(engineScore.type==='mate'?'Mate in '+Math.abs(engineScore.value):(engineScore.value/100).toFixed(2)+' pawns'):'Score unavailable';
  $('engineResult').innerHTML='<div class="muted">STOCKFISH RECOMMENDS</div><div class="big-move">'+escapeHtml(san)+'</div><div class="eval-row"><span>Engine evaluation (side to move)</span><b>'+escapeHtml(score)+'</b></div><div class="pv"><b>PRINCIPAL VARIATION</b><p>'+escapeHtml(enginePv||best)+'</p></div>'+(mode==='practice'?'<button class="btn primary full" id="playBest" style="margin-top:10px">Play suggested move →</button>':'<p>Review the idea in this completed game position. Try to understand what the move attacks, protects, or prepares.</p>');
- const play=$('playBest');if(play)play.onclick=()=>{const m=game.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||'q'});if(m){history.push('');clearEngine();renderBoard();setStatus('Played Stockfish suggestion '+m.san+'.')}};
+ const play=$('playBest');if(play)play.onclick=()=>{const m=game.move({from:best.slice(0,2),to:best.slice(2,4),promotion:best[4]||'q'});if(m){history.push(m);clearEngine();renderBoard();setStatus('Played Stockfish suggestion '+m.san+'.')}};
+ if(mode==='bot'&&botStarted&&game.turn()==='b')setTimeout(playBotMove,180);
 }
 async function analyze(){
  if(mode==='review'&&!review){setStatus('Import or open a completed game before reviewing.');return}
