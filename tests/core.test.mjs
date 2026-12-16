@@ -1,0 +1,10 @@
+import test from"node:test";import assert from"node:assert/strict";import{normalizeEndpoint,buildMessages,extractAnswer,explainError}from"../src/core.js";
+test("normalizes HTTPS",()=>assert.equal(normalizeEndpoint("https://ollama.example/"),"https://ollama.example"));
+test("allows localhost HTTP",()=>assert.equal(normalizeEndpoint("http://localhost:11434"),"http://localhost:11434"));
+test("rejects remote HTTP",()=>assert.throws(()=>normalizeEndpoint("http://example.com:11434"),/HTTPS/));
+test("rejects embedded credentials",()=>assert.throws(()=>normalizeEndpoint("https://u:p@example.com"),/credentials/));
+test("rejects empty URL",()=>assert.throws(()=>normalizeEndpoint(""),/URL/));
+test("builds safe prompts",()=>{const m=buildMessages({prompt:"Make a timer",language:"JavaScript",mode:"build",name:"Timer"});assert.equal(m.length,2);assert.match(m[0].content,/Do not assist with malware/);assert.match(m[1].content,/Make a timer/)});
+test("extracts answer",()=>assert.equal(extractAnswer({message:{content:" ok "}}),"ok"));
+test("rejects empty answer",()=>assert.throws(()=>extractAnswer({message:{content:" "}}),/empty response/));
+test("explains CORS failures",()=>assert.match(explainError(Error("Failed to fetch")),/CORS/));
